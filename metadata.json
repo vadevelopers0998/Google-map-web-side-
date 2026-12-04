@@ -1,0 +1,6 @@
+{
+  "name": "Lead Hunter AI",
+  "description": "Personal AI client finder for discovering Maharashtra businesses that need websites, analyzing opportunities with Gemini, and sending approved outreach via Gmail.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

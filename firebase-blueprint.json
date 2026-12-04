@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Personal developer service profile and AI/outreach preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "portfolioUrl": { "type": "string", "maxLength": 500 },
+        "websiteUrl": { "type": "string", "maxLength": 500 },
+        "services": { "type": "array", "description": "Up to 20 website development services" },
+        "startingPrice": { "type": "string", "maxLength": 80 },
+        "preferredLanguage": { "type": "string", "maxLength": 40 },
+        "preferredEmailTone": { "type": "string", "maxLength": 60 },
+        "aiModel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "businessName", "email", "services", "aiModel", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "User-saved business lead in Maharashtra.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "websiteUrl": { "type": "string", "maxLength": 500 },
+        "websiteStatus": {
+          "type": "string",
+          "enum": ["Website Found", "No Website Listed", "Website Unreachable", "Needs Manual Verification"]
+        },
+        "websiteCheckNotes": { "type": "string", "maxLength": 500 },
+        "placeId": { "type": "string", "maxLength": 200 },
+        "googleMapsUri": { "type": "string", "maxLength": 500 },
+        "discoverySource": { "type": "string", "enum": ["Google Places", "CSV Import", "Manual Entry"] },
+        "leadStatus": {
+          "type": "string",
+          "enum": ["New", "Qualified", "Contacted", "Interested", "Not Interested", "Archived"]
+        },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "aiOpportunityScore": { "type": "number" },
+        "emailStatus": {
+          "type": "string",
+          "enum": ["Verified", "Found but unverified", "Not found", "Invalid", "Opted out"]
+        },
+        "primaryEmail": { "type": "string", "maxLength": 160 },
+        "rating": { "type": "number" },
+        "userRatingCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "city", "websiteStatus", "discoverySource", "leadStatus", "emailStatus", "createdAt", "updatedAt"]
+    },
+    "BusinessContact": {
+      "title": "BusinessContact",
+      "description": "Publicly sourced contact detail for a business lead.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "contactPageUrl": { "type": "string", "maxLength": 500 },
+        "source": { "type": "string", "maxLength": 160 },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["Verified", "Found but unverified", "Not found", "Invalid", "Opted out"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessId", "businessName", "source", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "LeadAnalysis": {
+      "title": "LeadAnalysis",
+      "description": "Gemini AI website opportunity analysis for a business.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "opportunityScore": { "type": "number" },
+        "reasons": { "type": "array" },
+        "websiteBenefits": { "type": "array" },
+        "suggestedWebsiteType": { "type": "string", "maxLength": 160 },
+        "suggestedFeatures": { "type": "array" },
+        "customerBenefits": { "type": "array" },
+        "researchSummary": { "type": "string", "maxLength": 2000 },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessId", "opportunityScore", "suggestedWebsiteType", "researchSummary", "modelUsed", "createdAt", "updatedAt"]
+    },
+    "EmailDraft": {
+      "title": "EmailDraft",
+      "description": "Personalized outreach email draft awaiting human review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 8000 },
+        "emailType": { "type": "string", "enum": ["initial", "follow_up", "proposal"] },
+        "status": { "type": "string", "enum": ["draft", "pending_approval", "approved", "rejected", "sent"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessId", "businessName", "recipientEmail", "subject", "body", "emailType", "status", "createdAt", "updatedAt"]
+    },
+    "EmailApproval": {
+      "title": "EmailApproval",
+      "description": "Explicit user approval or rejection record for an email draft.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "draftId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 8000 },
+        "approvalStatus": { "type": "string", "enum": ["approved", "rejected"] },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "draftId", "businessId", "businessName", "recipientEmail", "subject", "body", "approvalStatus", "approvedAt", "createdAt", "updatedAt"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Outreach email delivery and reply tracking record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "draftId": { "type": "string", "maxLength": 128 },
+        "approvalId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 8000 },
+        "gmailMessageId": { "type": "string", "maxLength": 200 },
+        "sendResult": { "type": "string", "enum": ["sent", "failed"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "replyStatus": { "type": "string", "enum": ["No Reply", "Replied", "Interested", "Declined", "Bounced"] },
+        "followUpStatus": { "type": "string", "enum": ["None", "Drafted", "Sent"] },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "draftId", "approvalId", "businessId", "businessName", "recipientEmail", "subject", "sendResult", "replyStatus", "followUpStatus", "createdAt", "updatedAt"]
+    },
+    "SuppressionEntry": {
+      "title": "SuppressionEntry",
+      "description": "Opted-out email address blocked from future outreach.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "reason", "createdAt", "updatedAt"]
+    },
+    "InterestedClient": {
+      "title": "InterestedClient",
+      "description": "Warm prospect deal tracking record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "projectType": { "type": "string", "maxLength": 160 },
+        "estimatedValue": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "nextAction": { "type": "string", "maxLength": 300 },
+        "clientStatus": { "type": "string", "enum": ["New enquiry", "Interested", "Discussion", "Proposal sent", "Negotiation", "Won", "Lost"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessId", "businessName", "clientStatus", "createdAt", "updatedAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Audit trail of workspace actions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "title", "description", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Personal developer service profile settings."
+    },
+    "/users/{userId}/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Discovered and imported Maharashtra business leads."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/BusinessContact" },
+      "description": "Publicly sourced business contact records."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/LeadAnalysis" },
+      "description": "Gemini AI website opportunity analyses."
+    },
+    "/users/{userId}/emailDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/EmailDraft" },
+      "description": "Personalized outreach email drafts."
+    },
+    "/users/{userId}/emailApprovals/{approvalId}": {
+      "schema": { "$ref": "#/entities/EmailApproval" },
+      "description": "Explicit user approvals and rejections for outreach drafts."
+    },
+    "/users/{userId}/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Gmail delivery and manual reply tracking logs."
+    },
+    "/users/{userId}/suppressionList/{suppressionId}": {
+      "schema": { "$ref": "#/entities/SuppressionEntry" },
+      "description": "Opt-out suppression list blocking future sends."
+    },
+    "/users/{userId}/interestedClients/{clientId}": {
+      "schema": { "$ref": "#/entities/InterestedClient" },
+      "description": "Interested prospect pipeline records."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Workspace activity log."
+    }
+  }
+}

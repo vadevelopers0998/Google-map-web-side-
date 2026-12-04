@@ -1,0 +1,493 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (read-only for signed-in client)
+    match /test/connection {
+      allow get: if request.auth != null;
+      allow list, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedStrList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function businessExists(userId, businessId) {
+      return isValidId(businessId) &&
+        exists(/databases/$(database)/documents/users/$(userId)/businesses/$(businessId));
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'businessName', 'email', 'phone', 'portfolioUrl',
+        'websiteUrl', 'services', 'startingPrice', 'preferredLanguage',
+        'preferredEmailTone', 'aiModel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'businessName', 'email', 'phone', 'portfolioUrl',
+        'websiteUrl', 'services', 'startingPrice', 'preferredLanguage',
+        'preferredEmailTone', 'aiModel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isStr(data.name, 160) &&
+      isStr(data.businessName, 160) &&
+      isStr(data.email, 160) &&
+      isStr(data.phone, 40) &&
+      isStr(data.portfolioUrl, 500) &&
+      isStr(data.websiteUrl, 500) &&
+      isBoundedStrList(data.services, 20) &&
+      isStr(data.startingPrice, 80) &&
+      isStr(data.preferredLanguage, 40) &&
+      isStr(data.preferredEmailTone, 60) &&
+      isNonEmptyStr(data.aiModel, 80) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBusiness(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'category', 'city', 'address', 'phone',
+        'websiteUrl', 'websiteStatus', 'websiteCheckNotes', 'placeId',
+        'googleMapsUri', 'discoverySource', 'leadStatus', 'notes',
+        'aiOpportunityScore', 'emailStatus', 'primaryEmail', 'rating',
+        'userRatingCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'category', 'city', 'address', 'phone',
+        'websiteUrl', 'websiteStatus', 'websiteCheckNotes', 'placeId',
+        'googleMapsUri', 'discoverySource', 'leadStatus', 'notes',
+        'aiOpportunityScore', 'emailStatus', 'primaryEmail', 'rating',
+        'userRatingCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isNonEmptyStr(data.name, 160) &&
+      isNonEmptyStr(data.category, 80) &&
+      isNonEmptyStr(data.city, 80) &&
+      isStr(data.address, 300) &&
+      isStr(data.phone, 40) &&
+      isStr(data.websiteUrl, 500) &&
+      data.websiteStatus in ['Website Found', 'No Website Listed', 'Website Unreachable', 'Needs Manual Verification'] &&
+      isStr(data.websiteCheckNotes, 500) &&
+      isStr(data.placeId, 200) &&
+      isStr(data.googleMapsUri, 500) &&
+      data.discoverySource in ['Google Places', 'CSV Import', 'Manual Entry'] &&
+      data.leadStatus in ['New', 'Qualified', 'Contacted', 'Interested', 'Not Interested', 'Archived'] &&
+      isStr(data.notes, 2000) &&
+      (data.aiOpportunityScore == null || (data.aiOpportunityScore is number && data.aiOpportunityScore >= 0 && data.aiOpportunityScore <= 100)) &&
+      data.emailStatus in ['Verified', 'Found but unverified', 'Not found', 'Invalid', 'Opted out'] &&
+      isStr(data.primaryEmail, 160) &&
+      (data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+      (data.userRatingCount == null || (data.userRatingCount is number && data.userRatingCount >= 0)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessContact(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'businessId', 'businessName', 'contactPerson', 'email',
+        'phone', 'contactPageUrl', 'source', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'businessId', 'businessName', 'contactPerson', 'email',
+        'phone', 'contactPageUrl', 'source', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.businessId) &&
+      isNonEmptyStr(data.businessName, 160) &&
+      isStr(data.contactPerson, 160) &&
+      isStr(data.email, 160) &&
+      isStr(data.phone, 40) &&
+      isStr(data.contactPageUrl, 500) &&
+      isNonEmptyStr(data.source, 160) &&
+      data.verificationStatus in ['Verified', 'Found but unverified', 'Not found', 'Invalid', 'Opted out'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLeadAnalysis(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'businessId', 'opportunityScore', 'reasons', 'websiteBenefits',
+        'suggestedWebsiteType', 'suggestedFeatures', 'customerBenefits',
+        'researchSummary', 'modelUsed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'businessId', 'opportunityScore', 'reasons', 'websiteBenefits',
+        'suggestedWebsiteType', 'suggestedFeatures', 'customerBenefits',
+        'researchSummary', 'modelUsed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.businessId) &&
+      data.opportunityScore is number && data.opportunityScore >= 0 && data.opportunityScore <= 100 &&
+      isBoundedStrList(data.reasons, 15) &&
+      isBoundedStrList(data.websiteBenefits, 15) &&
+      isNonEmptyStr(data.suggestedWebsiteType, 160) &&
+      isBoundedStrList(data.suggestedFeatures, 15) &&
+      isBoundedStrList(data.customerBenefits, 15) &&
+      isNonEmptyStr(data.researchSummary, 2000) &&
+      isNonEmptyStr(data.modelUsed, 80) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEmailDraft(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'businessId', 'businessName', 'recipientEmail',
+        'subject', 'body', 'emailType', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'businessId', 'businessName', 'recipientEmail',
+        'subject', 'body', 'emailType', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.businessId) &&
+      isNonEmptyStr(data.businessName, 160) &&
+      isStr(data.recipientEmail, 160) &&
+      isNonEmptyStr(data.subject, 240) &&
+      isNonEmptyStr(data.body, 8000) &&
+      data.emailType in ['initial', 'follow_up', 'proposal'] &&
+      data.status in ['draft', 'pending_approval', 'approved', 'rejected', 'sent'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEmailApproval(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'draftId', 'businessId', 'businessName', 'recipientEmail',
+        'subject', 'body', 'approvalStatus', 'approvedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'draftId', 'businessId', 'businessName', 'recipientEmail',
+        'subject', 'body', 'approvalStatus', 'approvedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.draftId) &&
+      isValidId(data.businessId) &&
+      isNonEmptyStr(data.businessName, 160) &&
+      isNonEmptyStr(data.recipientEmail, 160) &&
+      isNonEmptyStr(data.subject, 240) &&
+      isNonEmptyStr(data.body, 8000) &&
+      data.approvalStatus in ['approved', 'rejected'] &&
+      data.approvedAt is timestamp &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEmailLog(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'draftId', 'approvalId', 'businessId', 'businessName',
+        'recipientEmail', 'subject', 'body', 'gmailMessageId', 'sendResult',
+        'errorMessage', 'replyStatus', 'followUpStatus', 'sentAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'draftId', 'approvalId', 'businessId', 'businessName',
+        'recipientEmail', 'subject', 'body', 'gmailMessageId', 'sendResult',
+        'errorMessage', 'replyStatus', 'followUpStatus', 'sentAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.draftId) &&
+      isValidId(data.approvalId) &&
+      isValidId(data.businessId) &&
+      isNonEmptyStr(data.businessName, 160) &&
+      isNonEmptyStr(data.recipientEmail, 160) &&
+      isNonEmptyStr(data.subject, 240) &&
+      isNonEmptyStr(data.body, 8000) &&
+      isStr(data.gmailMessageId, 200) &&
+      data.sendResult in ['sent', 'failed'] &&
+      isStr(data.errorMessage, 500) &&
+      data.replyStatus in ['No Reply', 'Replied', 'Interested', 'Declined', 'Bounced'] &&
+      data.followUpStatus in ['None', 'Drafted', 'Sent'] &&
+      data.sentAt is timestamp &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSuppressionEntry(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'email', 'businessName', 'reason', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'email', 'businessName', 'reason', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isNonEmptyStr(data.email, 160) &&
+      isStr(data.businessName, 160) &&
+      isNonEmptyStr(data.reason, 300) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInterestedClient(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'businessId', 'businessName', 'contactPerson', 'email',
+        'phone', 'projectType', 'estimatedValue', 'notes', 'nextAction',
+        'clientStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'businessId', 'businessName', 'contactPerson', 'email',
+        'phone', 'projectType', 'estimatedValue', 'notes', 'nextAction',
+        'clientStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.businessId) &&
+      isNonEmptyStr(data.businessName, 160) &&
+      isStr(data.contactPerson, 160) &&
+      isStr(data.email, 160) &&
+      isStr(data.phone, 40) &&
+      isStr(data.projectType, 160) &&
+      isStr(data.estimatedValue, 80) &&
+      isStr(data.notes, 2000) &&
+      isStr(data.nextAction, 300) &&
+      data.clientStatus in ['New enquiry', 'Interested', 'Discussion', 'Proposal sent', 'Negotiation', 'Won', 'Lost'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'type', 'title', 'description', 'businessId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'type', 'title', 'description', 'businessId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.type in [
+        'discovery', 'csv_import', 'website_check', 'ai_analysis',
+        'email_draft', 'email_approved', 'email_sent', 'email_rejected',
+        'lead_updated', 'suppression_added'
+      ] &&
+      isNonEmptyStr(data.title, 160) &&
+      isNonEmptyStr(data.description, 500) &&
+      isStr(data.businessId, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(settingId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(settingId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'businessName', 'email', 'phone', 'portfolioUrl',
+          'websiteUrl', 'services', 'startingPrice', 'preferredLanguage',
+          'preferredEmailTone', 'aiModel', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+
+    match /users/{userId}/businesses/{businessId} {
+      allow get: if isOwner(userId) && isValidId(businessId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(businessId) &&
+        isValidBusiness(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(businessId) &&
+        isValidBusiness(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'websiteUrl', 'websiteStatus', 'websiteCheckNotes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'primaryEmail', 'emailStatus', 'phone', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'aiOpportunityScore', 'leadStatus', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'leadStatus', 'notes', 'primaryEmail', 'emailStatus', 'websiteUrl', 'websiteStatus', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(businessId);
+    }
+
+    match /users/{userId}/contacts/{contactId} {
+      allow get: if isOwner(userId) && isValidId(contactId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(contactId) &&
+        isValidBusinessContact(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(contactId) &&
+        isValidBusinessContact(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().businessId == existing().businessId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'contactPerson', 'email', 'phone', 'contactPageUrl', 'source', 'verificationStatus', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(contactId);
+    }
+
+    match /users/{userId}/analyses/{analysisId} {
+      allow get: if isOwner(userId) && isValidId(analysisId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(analysisId) &&
+        isValidLeadAnalysis(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(analysisId) &&
+        isValidLeadAnalysis(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().businessId == existing().businessId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'opportunityScore', 'reasons', 'websiteBenefits', 'suggestedWebsiteType',
+          'suggestedFeatures', 'customerBenefits', 'researchSummary', 'modelUsed', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(analysisId);
+    }
+
+    match /users/{userId}/emailDrafts/{draftId} {
+      allow get: if isOwner(userId) && isValidId(draftId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(draftId) &&
+        isValidEmailDraft(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(draftId) &&
+        isValidEmailDraft(incoming(), userId) &&
+        existing().status != 'sent' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().businessId == existing().businessId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'recipientEmail', 'subject', 'body', 'emailType', 'status', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(draftId) && existing().status != 'sent';
+    }
+
+    match /users/{userId}/emailApprovals/{approvalId} {
+      allow get: if isOwner(userId) && isValidId(approvalId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(approvalId) &&
+        isValidEmailApproval(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        exists(/databases/$(database)/documents/users/$(userId)/emailDrafts/$(incoming().draftId)) &&
+        incoming().approvedAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/emailLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(logId) &&
+        isValidEmailLog(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        exists(/databases/$(database)/documents/users/$(userId)/emailApprovals/$(incoming().approvalId)) &&
+        incoming().sentAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(logId) &&
+        isValidEmailLog(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().draftId == existing().draftId &&
+        incoming().approvalId == existing().approvalId &&
+        incoming().businessId == existing().businessId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().sentAt == existing().sentAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'replyStatus', 'followUpStatus', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/suppressionList/{suppressionId} {
+      allow get: if isOwner(userId) && isValidId(suppressionId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(suppressionId) &&
+        isValidSuppressionEntry(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(suppressionId);
+    }
+
+    match /users/{userId}/interestedClients/{clientId} {
+      allow get: if isOwner(userId) && isValidId(clientId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(clientId) &&
+        isValidInterestedClient(incoming(), userId) &&
+        businessExists(userId, incoming().businessId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(clientId) &&
+        isValidInterestedClient(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().businessId == existing().businessId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'contactPerson', 'email', 'phone', 'projectType', 'estimatedValue',
+          'notes', 'nextAction', 'clientStatus', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(clientId);
+    }
+
+    match /users/{userId}/activities/{activityId} {
+      allow get: if isOwner(userId) && isValidId(activityId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(activityId) &&
+        isValidActivity(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
